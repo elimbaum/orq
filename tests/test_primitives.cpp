@@ -1,3 +1,5 @@
+#include <numeric>
+
 #include "orq.h"
 
 using namespace orq::debug;
@@ -259,6 +261,50 @@ int main(int argc, char** argv) {
         assert(chained.same_as(stepwise));
         assert((data_a + data_b).same_as(sum));
         single_cout("Chained plaintext + OK");
+    }
+
+    {
+        // Unmapped fast path must match the mapped gather loop, including +=.
+        std::vector<orq::VectorSizeType> id(data_a.size());
+        std::iota(id.begin(), id.end(), 0);
+        auto a_m = data_a.mapping_reference(id);
+        auto b_m = data_b.mapping_reference(id);
+        assert((data_a + data_b).same_as(a_m + b_m));
+        assert((data_a - data_b).same_as(a_m - b_m));
+        assert((data_a * data_b).same_as(a_m * b_m));
+        assert((data_a & data_b).same_as(a_m & b_m));
+        assert((data_a ^ data_b).same_as(a_m ^ b_m));
+        assert((data_a | data_b).same_as(a_m | b_m));
+        assert((data_a == data_b).same_as(a_m == b_m));
+        assert((data_a > data_b).same_as(a_m > b_m));
+        orq::Vector<int> acc(data_a.size());
+        acc = data_a;
+        acc += data_b;
+        assert(acc.same_as(data_a + data_b));
+        acc = data_a;
+        acc += 3;
+        assert(acc.same_as(data_a + 3));
+        assert((data_a + 3).same_as(a_m + 3));
+        single_cout("Unmapped vs mapped plaintext ops OK");
+    }
+
+    {
+        // EVector && should defer to Vector's unmapped in-place loop.
+        using EV = std::remove_reference_t<decltype(a_v1.asEVector())>;
+        EV x(data_a.size());
+        EV y(data_b.size());
+        for (int i = 0; i < EV::replicationNumber; ++i) {
+            x(i) = data_a;
+            y(i) = data_b;
+        }
+        EV chained = std::move(x) + y + y;
+        EV shifted = std::move(y) + 3;
+        EV negated = -std::move(shifted);
+        for (int i = 0; i < EV::replicationNumber; ++i) {
+            assert(chained(i).same_as(data_a + data_b + data_b));
+            assert(negated(i).same_as(-(data_b + 3)));
+        }
+        single_cout("EVector rvalue in-place ops OK");
     }
 
     {
