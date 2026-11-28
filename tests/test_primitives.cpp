@@ -1,3 +1,5 @@
+#include <numeric>
+
 #include "orq.h"
 
 using namespace orq::debug;
@@ -259,6 +261,31 @@ int main(int argc, char** argv) {
         assert(chained.same_as(stepwise));
         assert((data_a + data_b).same_as(sum));
         single_cout("Chained plaintext + OK");
+    }
+
+    {
+        // Unmapped fast path must match the mapped gather loop, including +=.
+        std::vector<orq::VectorSizeType> id(data_a.size());
+        std::iota(id.begin(), id.end(), 0);
+        auto a_m = data_a.mapping_reference(id);
+        auto b_m = data_b.mapping_reference(id);
+        assert((data_a + data_b).same_as(a_m + b_m));
+        assert((data_a - data_b).same_as(a_m - b_m));
+        assert((data_a * data_b).same_as(a_m * b_m));
+        assert((data_a & data_b).same_as(a_m & b_m));
+        assert((data_a ^ data_b).same_as(a_m ^ b_m));
+        assert((data_a | data_b).same_as(a_m | b_m));
+        assert((data_a == data_b).same_as(a_m == b_m));
+        assert((data_a > data_b).same_as(a_m > b_m));
+        orq::Vector<int> acc(data_a.size());
+        acc = data_a;
+        acc += data_b;
+        assert(acc.same_as(data_a + data_b));
+        acc = data_a;
+        acc += 3;
+        assert(acc.same_as(data_a + 3));
+        assert((data_a + 3).same_as(a_m + 3));
+        single_cout("Unmapped vs mapped plaintext ops OK");
     }
 
     {

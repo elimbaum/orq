@@ -44,26 +44,60 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
 /**
  * @brief Define a binary operation between two vectors, such as `a - b`.
  *
+ * Unmapped operands use a contiguous pointer loop over the current batch so
+ * the compiler can vectorize. Mapped operands keep the gather through
+ * operator[].
  */
-#define define_binary_vector_op(_op_)                     \
-    inline Vector operator _op_(const Vector& y) const& { \
-        VectorSizeType size = this->size();               \
-        Vector res = this->construct_like();              \
-        for (VectorSizeType i = 0; i < size; ++i) {       \
-            res[i] = (*this)[i] _op_ y[i];                \
-        }                                                 \
-        res.setPrecision(this->getPrecision());           \
-        return res;                                       \
-    }                                                     \
-    inline Vector operator _op_(const Vector& y) && {     \
-        if (owns_storage() && size() == y.size()) {       \
-            VectorSizeType n = this->size();              \
-            for (VectorSizeType i = 0; i < n; ++i) {      \
-                (*this)[i] = (*this)[i] _op_ y[i];        \
-            }                                             \
-            return std::move(*this);                      \
-        }                                                 \
-        return static_cast<const Vector&>(*this) _op_ y;  \
+#define define_binary_vector_op(_op_)                                                  \
+    inline Vector operator _op_(const Vector& y) const& {                              \
+        VectorSizeType n = this->size();                                               \
+        Vector res = this->construct_like();                                           \
+        if (!has_mapping() && !y.has_mapping()) {                                      \
+            T* __restrict rs = res.unmapped_batch_data();                              \
+            const T* xs = this->unmapped_batch_data();                                 \
+            const T* ys = y.unmapped_batch_data();                                     \
+            if (xs != ys) {                                                            \
+                const T* __restrict xsr = xs;                                          \
+                const T* __restrict ysr = ys;                                          \
+                for (VectorSizeType i = 0; i < n; ++i) {                               \
+                    rs[i] = xsr[i] _op_ ysr[i];                                        \
+                }                                                                      \
+            } else {                                                                   \
+                for (VectorSizeType i = 0; i < n; ++i) {                               \
+                    rs[i] = xs[i] _op_ ys[i];                                          \
+                }                                                                      \
+            }                                                                          \
+        } else {                                                                       \
+            for (VectorSizeType i = 0; i < n; ++i) {                                   \
+                res[i] = (*this)[i] _op_ y[i];                                         \
+            }                                                                          \
+        }                                                                              \
+        res.setPrecision(this->getPrecision());                                        \
+        return res;                                                                    \
+    }                                                                                  \
+    inline Vector operator _op_(const Vector& y) && {                                  \
+        if (owns_storage() && size() == y.size()) {                                    \
+            VectorSizeType n = this->size();                                           \
+            if (!y.has_mapping() && __data.get() != y.__data.get()) {                  \
+                T* __restrict xs = unmapped_batch_data();                              \
+                const T* __restrict ys = y.unmapped_batch_data();                      \
+                for (VectorSizeType i = 0; i < n; ++i) {                               \
+                    xs[i] = xs[i] _op_ ys[i];                                          \
+                }                                                                      \
+            } else if (!y.has_mapping()) {                                             \
+                T* xs = unmapped_batch_data();                                         \
+                const T* ys = y.unmapped_batch_data();                                 \
+                for (VectorSizeType i = 0; i < n; ++i) {                               \
+                    xs[i] = xs[i] _op_ ys[i];                                          \
+                }                                                                      \
+            } else {                                                                   \
+                for (VectorSizeType i = 0; i < n; ++i) {                               \
+                    (*this)[i] = (*this)[i] _op_ y[i];                                 \
+                }                                                                      \
+            }                                                                          \
+            return std::move(*this);                                                   \
+        }                                                                              \
+        return static_cast<const Vector&>(*this) _op_ y;                               \
     }
 
 #define define_unary_vector_op(_op_)                   \
@@ -91,10 +125,18 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
     template <typename S>                                    \
         requires arithmetic<S>                               \
     inline Vector operator _op_(const S other) const& {      \
-        VectorSizeType size = this->size();                  \
+        VectorSizeType n = this->size();                     \
         Vector res = this->construct_like();                 \
-        for (VectorSizeType i = 0; i < size; ++i) {          \
-            res[i] = (*this)[i] _op_ other;                  \
+        if (!has_mapping()) {                                \
+            T* __restrict rs = res.unmapped_batch_data();    \
+            const T* __restrict xs = unmapped_batch_data();  \
+            for (VectorSizeType i = 0; i < n; ++i) {         \
+                rs[i] = xs[i] _op_ other;                    \
+            }                                                \
+        } else {                                             \
+            for (VectorSizeType i = 0; i < n; ++i) {         \
+                res[i] = (*this)[i] _op_ other;              \
+            }                                                \
         }                                                    \
         res.setPrecision(this->getPrecision());              \
         return res;                                          \
@@ -104,8 +146,9 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
     inline Vector operator _op_(const S other) && {          \
         if (owns_storage()) {                                \
             VectorSizeType n = this->size();                 \
+            T* __restrict xs = unmapped_batch_data();        \
             for (VectorSizeType i = 0; i < n; ++i) {         \
-                (*this)[i] = (*this)[i] _op_ other;          \
+                xs[i] = xs[i] _op_ other;                    \
             }                                                \
             return std::move(*this);                         \
         }                                                    \
@@ -116,13 +159,29 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
  * @brief Define a Vector assignment operator with a Vector, such as `a &= b`.
  *
  */
-#define define_binary_vector_assignment_op(_op_)         \
-    inline Vector& operator _op_(const Vector & other) { \
-        VectorSizeType size = this->size();              \
-        for (VectorSizeType i = 0; i < size; i++) {      \
-            (*this)[i] _op_ other[i];                    \
-        }                                                \
-        return *this;                                    \
+#define define_binary_vector_assignment_op(_op_)                          \
+    inline Vector& operator _op_(const Vector & other) {                  \
+        VectorSizeType n = this->size();                                  \
+        if (!has_mapping() && !other.has_mapping()) {                     \
+            T* d = unmapped_batch_data();                                 \
+            const T* s = other.unmapped_batch_data();                     \
+            if (__data.get() != other.__data.get()) {                     \
+                T* __restrict dr = d;                                     \
+                const T* __restrict sr = s;                               \
+                for (VectorSizeType i = 0; i < n; i++) {                  \
+                    dr[i] _op_ sr[i];                                     \
+                }                                                         \
+            } else {                                                      \
+                for (VectorSizeType i = 0; i < n; i++) {                  \
+                    d[i] _op_ s[i];                                       \
+                }                                                         \
+            }                                                             \
+        } else {                                                          \
+            for (VectorSizeType i = 0; i < n; i++) {                      \
+                (*this)[i] _op_ other[i];                                 \
+            }                                                             \
+        }                                                                 \
+        return *this;                                                     \
     }
 
 /**
@@ -133,9 +192,16 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
     template <typename S>                                \
         requires arithmetic<S>                           \
     Vector& operator _op_(const S other) {               \
-        VectorSizeType size = this->size();              \
-        for (VectorSizeType i = 0; i < size; i++) {      \
-            (*this)[i] _op_ other;                       \
+        VectorSizeType n = this->size();                 \
+        if (!has_mapping()) {                            \
+            T* __restrict d = unmapped_batch_data();     \
+            for (VectorSizeType i = 0; i < n; i++) {     \
+                d[i] _op_ other;                         \
+            }                                            \
+        } else {                                         \
+            for (VectorSizeType i = 0; i < n; i++) {     \
+                (*this)[i] _op_ other;                   \
+            }                                            \
         }                                                \
         return *this;                                    \
     }
@@ -715,6 +781,9 @@ class Vector {
         assert(!has_mapping());
         return std::span<const T>(__data->begin() + batch_start, size());
     }
+
+    T* unmapped_batch_data() { return __data->data() + batch_start; }
+    const T* unmapped_batch_data() const { return __data->data() + batch_start; }
 
     /**
      * @brief Checks whether a mapping exists inside this Vector. Note that this function only
