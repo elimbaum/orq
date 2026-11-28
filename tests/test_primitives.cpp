@@ -289,6 +289,25 @@ int main(int argc, char** argv) {
     }
 
     {
+        // EVector && should defer to Vector's unmapped in-place loop.
+        using EV = std::remove_reference_t<decltype(a_v1.asEVector())>;
+        EV x(data_a.size());
+        EV y(data_b.size());
+        for (int i = 0; i < EV::replicationNumber; ++i) {
+            x(i) = data_a;
+            y(i) = data_b;
+        }
+        EV chained = std::move(x) + y + y;
+        EV shifted = std::move(y) + 3;
+        EV negated = -std::move(shifted);
+        for (int i = 0; i < EV::replicationNumber; ++i) {
+            assert(chained(i).same_as(data_a + data_b + data_b));
+            assert(negated(i).same_as(-(data_b + 3)));
+        }
+        single_cout("EVector rvalue in-place ops OK");
+    }
+
+    {
         ASharedVector<int> a_s = secret_share_a(data_a, 0);
         ASharedVector<int> b_s = secret_share_a(data_b, 0);
         ASharedVector<int> chained = a_s + b_s + a_s;

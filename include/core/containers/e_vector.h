@@ -95,10 +95,9 @@
     inline EVector operator _op_(const OtherType& other) && {     \
         if (owns_storage()) {                                     \
             for (int i = 0; i < ReplicationNumber; ++i) {         \
-                auto n = contents[i].size();                      \
-                for (size_t j = 0; j < n; ++j) {                  \
-                    contents[i][j] = contents[i][j] _op_ other;   \
-                }                                                 \
+                contents[i].scalar_in_place(other, [](Share a, OtherType b) { \
+                    return a _op_ b;                              \
+                });                                               \
             }                                                     \
             return std::move(*this);                              \
         }                                                         \
@@ -117,10 +116,9 @@
     inline EVector operator _op_(const EVector& other) && {                    \
         if (owns_storage() && size() == other.size()) {                        \
             for (int i = 0; i < ReplicationNumber; ++i) {                      \
-                auto n = contents[i].size();                                   \
-                for (size_t j = 0; j < n; ++j) {                               \
-                    contents[i][j] = contents[i][j] _op_ other.contents[i][j]; \
-                }                                                              \
+                contents[i].binary_in_place(other.contents[i], [](Share a, Share b) { \
+                    return a _op_ b;                                           \
+                });                                                            \
             }                                                                  \
             return std::move(*this);                                           \
         }                                                                      \
@@ -139,10 +137,7 @@
     inline EVector operator _op_() && {                   \
         if (owns_storage()) {                             \
             for (int i = 0; i < ReplicationNumber; ++i) { \
-                auto n = contents[i].size();              \
-                for (size_t j = 0; j < n; ++j) {          \
-                    contents[i][j] = _op_ contents[i][j]; \
-                }                                         \
+                contents[i].unary_in_place([](Share a) { return _op_ a; }); \
             }                                             \
             return std::move(*this);                      \
         }                                                 \

@@ -77,24 +77,7 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
     }                                                                                  \
     inline Vector operator _op_(const Vector& y) && {                                  \
         if (owns_storage() && size() == y.size()) {                                    \
-            VectorSizeType n = this->size();                                           \
-            if (!y.has_mapping() && __data.get() != y.__data.get()) {                  \
-                T* __restrict xs = unmapped_batch_data();                              \
-                const T* __restrict ys = y.unmapped_batch_data();                      \
-                for (VectorSizeType i = 0; i < n; ++i) {                               \
-                    xs[i] = xs[i] _op_ ys[i];                                          \
-                }                                                                      \
-            } else if (!y.has_mapping()) {                                             \
-                T* xs = unmapped_batch_data();                                         \
-                const T* ys = y.unmapped_batch_data();                                 \
-                for (VectorSizeType i = 0; i < n; ++i) {                               \
-                    xs[i] = xs[i] _op_ ys[i];                                          \
-                }                                                                      \
-            } else {                                                                   \
-                for (VectorSizeType i = 0; i < n; ++i) {                               \
-                    (*this)[i] = (*this)[i] _op_ y[i];                                 \
-                }                                                                      \
-            }                                                                          \
+            binary_in_place(y, [](T a, T b) { return a _op_ b; });                     \
             return std::move(*this);                                                   \
         }                                                                              \
         return static_cast<const Vector&>(*this) _op_ y;                               \
@@ -112,10 +95,7 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
     }                                                  \
     inline Vector operator _op_() && {                 \
         if (owns_storage()) {                          \
-            VectorSizeType n = this->size();           \
-            for (VectorSizeType i = 0; i < n; ++i) {   \
-                (*this)[i] = _op_(*this)[i];           \
-            }                                          \
+            unary_in_place([](T a) { return _op_ a; }); \
             return std::move(*this);                   \
         }                                              \
         return _op_ static_cast<const Vector&>(*this); \
@@ -145,11 +125,7 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
         requires arithmetic<S>                               \
     inline Vector operator _op_(const S other) && {          \
         if (owns_storage()) {                                \
-            VectorSizeType n = this->size();                 \
-            T* __restrict xs = unmapped_batch_data();        \
-            for (VectorSizeType i = 0; i < n; ++i) {         \
-                xs[i] = xs[i] _op_ other;                    \
-            }                                                \
+            scalar_in_place(other, [](T a, S b) { return a _op_ b; }); \
             return std::move(*this);                         \
         }                                                    \
         return static_cast<const Vector&>(*this) _op_ other; \
@@ -784,6 +760,65 @@ class Vector {
 
     T* unmapped_batch_data() { return __data->data() + batch_start; }
     const T* unmapped_batch_data() const { return __data->data() + batch_start; }
+
+    /**
+     * Apply `f(*this[i], y[i])` in place. Unmapped operands use a contiguous
+     * pointer loop; mapped operands keep the gather through operator[].
+     */
+    template <typename F>
+    void binary_in_place(const Vector& y, F f) {
+        VectorSizeType n = size();
+        if (!has_mapping() && !y.has_mapping()) {
+            T* d = unmapped_batch_data();
+            const T* s = y.unmapped_batch_data();
+            if (__data.get() != y.__data.get()) {
+                T* __restrict dr = d;
+                const T* __restrict sr = s;
+                for (VectorSizeType i = 0; i < n; ++i) {
+                    dr[i] = f(dr[i], sr[i]);
+                }
+            } else {
+                for (VectorSizeType i = 0; i < n; ++i) {
+                    d[i] = f(d[i], s[i]);
+                }
+            }
+        } else {
+            for (VectorSizeType i = 0; i < n; ++i) {
+                (*this)[i] = f((*this)[i], y[i]);
+            }
+        }
+    }
+
+    template <typename S, typename F>
+        requires arithmetic<S>
+    void scalar_in_place(S other, F f) {
+        VectorSizeType n = size();
+        if (!has_mapping()) {
+            T* __restrict xs = unmapped_batch_data();
+            for (VectorSizeType i = 0; i < n; ++i) {
+                xs[i] = f(xs[i], other);
+            }
+        } else {
+            for (VectorSizeType i = 0; i < n; ++i) {
+                (*this)[i] = f((*this)[i], other);
+            }
+        }
+    }
+
+    template <typename F>
+    void unary_in_place(F f) {
+        VectorSizeType n = size();
+        if (!has_mapping()) {
+            T* __restrict xs = unmapped_batch_data();
+            for (VectorSizeType i = 0; i < n; ++i) {
+                xs[i] = f(xs[i]);
+            }
+        } else {
+            for (VectorSizeType i = 0; i < n; ++i) {
+                (*this)[i] = f((*this)[i]);
+            }
+        }
+    }
 
     /**
      * @brief Checks whether a mapping exists inside this Vector. Note that this function only
