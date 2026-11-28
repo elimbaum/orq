@@ -48,116 +48,116 @@ concept arithmetic = std::integral<T> or extended_integral<T> or std::floating_p
  * the compiler can vectorize. Mapped operands keep the gather through
  * operator[].
  */
-#define define_binary_vector_op(_op_)                                                  \
-    inline Vector operator _op_(const Vector& y) const& {                              \
-        VectorSizeType n = this->size();                                               \
-        Vector res = this->construct_like();                                           \
-        if (!has_mapping() && !y.has_mapping()) {                                      \
-            T* __restrict rs = res.unmapped_batch_data();                              \
-            const T* xs = this->unmapped_batch_data();                                 \
-            const T* ys = y.unmapped_batch_data();                                     \
-            if (xs != ys) {                                                            \
-                const T* __restrict xsr = xs;                                          \
-                const T* __restrict ysr = ys;                                          \
-                for (VectorSizeType i = 0; i < n; ++i) {                               \
-                    rs[i] = xsr[i] _op_ ysr[i];                                        \
-                }                                                                      \
-            } else {                                                                   \
-                for (VectorSizeType i = 0; i < n; ++i) {                               \
-                    rs[i] = xs[i] _op_ ys[i];                                          \
-                }                                                                      \
-            }                                                                          \
-        } else {                                                                       \
-            for (VectorSizeType i = 0; i < n; ++i) {                                   \
-                res[i] = (*this)[i] _op_ y[i];                                         \
-            }                                                                          \
-        }                                                                              \
-        res.setPrecision(this->getPrecision());                                        \
-        return res;                                                                    \
-    }                                                                                  \
-    inline Vector operator _op_(const Vector& y) && {                                  \
-        if (owns_storage() && size() == y.size()) {                                    \
-            binary_in_place(y, [](T a, T b) { return a _op_ b; });                     \
-            return std::move(*this);                                                   \
-        }                                                                              \
-        return static_cast<const Vector&>(*this) _op_ y;                               \
+#define define_binary_vector_op(_op_)                              \
+    inline Vector operator _op_(const Vector& y) const& {          \
+        VectorSizeType n = this->size();                           \
+        Vector res = this->construct_like();                       \
+        if (!has_mapping() && !y.has_mapping()) {                  \
+            T* __restrict rs = res.unmapped_batch_data();          \
+            const T* xs = this->unmapped_batch_data();             \
+            const T* ys = y.unmapped_batch_data();                 \
+            if (xs != ys) {                                        \
+                const T* __restrict xsr = xs;                      \
+                const T* __restrict ysr = ys;                      \
+                for (VectorSizeType i = 0; i < n; ++i) {           \
+                    rs[i] = xsr[i] _op_ ysr[i];                    \
+                }                                                  \
+            } else {                                               \
+                for (VectorSizeType i = 0; i < n; ++i) {           \
+                    rs[i] = xs[i] _op_ ys[i];                      \
+                }                                                  \
+            }                                                      \
+        } else {                                                   \
+            for (VectorSizeType i = 0; i < n; ++i) {               \
+                res[i] = (*this)[i] _op_ y[i];                     \
+            }                                                      \
+        }                                                          \
+        res.setPrecision(this->getPrecision());                    \
+        return res;                                                \
+    }                                                              \
+    inline Vector operator _op_(const Vector& y) && {              \
+        if (owns_storage() && size() == y.size()) {                \
+            binary_in_place(y, [](T a, T b) { return a _op_ b; }); \
+            return std::move(*this);                               \
+        }                                                          \
+        return static_cast<const Vector&>(*this) _op_ y;           \
     }
 
-#define define_unary_vector_op(_op_)                   \
-    inline Vector operator _op_() const& {             \
-        VectorSizeType size = this->size();            \
-        Vector res = this->construct_like();           \
-        for (VectorSizeType i = 0; i < size; ++i) {    \
-            res[i] = _op_(*this)[i];                   \
-        }                                              \
-        res.setPrecision(this->getPrecision());        \
-        return res;                                    \
-    }                                                  \
-    inline Vector operator _op_() && {                 \
-        if (owns_storage()) {                          \
+#define define_unary_vector_op(_op_)                    \
+    inline Vector operator _op_() const& {              \
+        VectorSizeType size = this->size();             \
+        Vector res = this->construct_like();            \
+        for (VectorSizeType i = 0; i < size; ++i) {     \
+            res[i] = _op_(*this)[i];                    \
+        }                                               \
+        res.setPrecision(this->getPrecision());         \
+        return res;                                     \
+    }                                                   \
+    inline Vector operator _op_() && {                  \
+        if (owns_storage()) {                           \
             unary_in_place([](T a) { return _op_ a; }); \
-            return std::move(*this);                   \
-        }                                              \
-        return _op_ static_cast<const Vector&>(*this); \
+            return std::move(*this);                    \
+        }                                               \
+        return _op_ static_cast<const Vector&>(*this);  \
     }
 
-#define define_binary_vector_element_op(_op_)                \
-    template <typename S>                                    \
-        requires arithmetic<S>                               \
-    inline Vector operator _op_(const S other) const& {      \
-        VectorSizeType n = this->size();                     \
-        Vector res = this->construct_like();                 \
-        if (!has_mapping()) {                                \
-            T* __restrict rs = res.unmapped_batch_data();    \
-            const T* __restrict xs = unmapped_batch_data();  \
-            for (VectorSizeType i = 0; i < n; ++i) {         \
-                rs[i] = xs[i] _op_ other;                    \
-            }                                                \
-        } else {                                             \
-            for (VectorSizeType i = 0; i < n; ++i) {         \
-                res[i] = (*this)[i] _op_ other;              \
-            }                                                \
-        }                                                    \
-        res.setPrecision(this->getPrecision());              \
-        return res;                                          \
-    }                                                        \
-    template <typename S>                                    \
-        requires arithmetic<S>                               \
-    inline Vector operator _op_(const S other) && {          \
-        if (owns_storage()) {                                \
+#define define_binary_vector_element_op(_op_)                          \
+    template <typename S>                                              \
+        requires arithmetic<S>                                         \
+    inline Vector operator _op_(const S other) const& {                \
+        VectorSizeType n = this->size();                               \
+        Vector res = this->construct_like();                           \
+        if (!has_mapping()) {                                          \
+            T* __restrict rs = res.unmapped_batch_data();              \
+            const T* __restrict xs = unmapped_batch_data();            \
+            for (VectorSizeType i = 0; i < n; ++i) {                   \
+                rs[i] = xs[i] _op_ other;                              \
+            }                                                          \
+        } else {                                                       \
+            for (VectorSizeType i = 0; i < n; ++i) {                   \
+                res[i] = (*this)[i] _op_ other;                        \
+            }                                                          \
+        }                                                              \
+        res.setPrecision(this->getPrecision());                        \
+        return res;                                                    \
+    }                                                                  \
+    template <typename S>                                              \
+        requires arithmetic<S>                                         \
+    inline Vector operator _op_(const S other) && {                    \
+        if (owns_storage()) {                                          \
             scalar_in_place(other, [](T a, S b) { return a _op_ b; }); \
-            return std::move(*this);                         \
-        }                                                    \
-        return static_cast<const Vector&>(*this) _op_ other; \
+            return std::move(*this);                                   \
+        }                                                              \
+        return static_cast<const Vector&>(*this) _op_ other;           \
     }
 
 /**
  * @brief Define a Vector assignment operator with a Vector, such as `a &= b`.
  *
  */
-#define define_binary_vector_assignment_op(_op_)                          \
-    inline Vector& operator _op_(const Vector & other) {                  \
-        VectorSizeType n = this->size();                                  \
-        if (!has_mapping() && !other.has_mapping()) {                     \
-            T* d = unmapped_batch_data();                                 \
-            const T* s = other.unmapped_batch_data();                     \
-            if (__data.get() != other.__data.get()) {                     \
-                T* __restrict dr = d;                                     \
-                const T* __restrict sr = s;                               \
-                for (VectorSizeType i = 0; i < n; i++) {                  \
-                    dr[i] _op_ sr[i];                                     \
-                }                                                         \
-            } else {                                                      \
-                for (VectorSizeType i = 0; i < n; i++) {                  \
-                    d[i] _op_ s[i];                                       \
-                }                                                         \
-            }                                                             \
-        } else {                                                          \
-            for (VectorSizeType i = 0; i < n; i++) {                      \
-                (*this)[i] _op_ other[i];                                 \
-            }                                                             \
-        }                                                                 \
-        return *this;                                                     \
+#define define_binary_vector_assignment_op(_op_)         \
+    inline Vector& operator _op_(const Vector & other) { \
+        VectorSizeType n = this->size();                 \
+        if (!has_mapping() && !other.has_mapping()) {    \
+            T* d = unmapped_batch_data();                \
+            const T* s = other.unmapped_batch_data();    \
+            if (__data.get() != other.__data.get()) {    \
+                T* __restrict dr = d;                    \
+                const T* __restrict sr = s;              \
+                for (VectorSizeType i = 0; i < n; i++) { \
+                    dr[i] _op_ sr[i];                    \
+                }                                        \
+            } else {                                     \
+                for (VectorSizeType i = 0; i < n; i++) { \
+                    d[i] _op_ s[i];                      \
+                }                                        \
+            }                                            \
+        } else {                                         \
+            for (VectorSizeType i = 0; i < n; i++) {     \
+                (*this)[i] _op_ other[i];                \
+            }                                            \
+        }                                                \
+        return *this;                                    \
     }
 
 /**

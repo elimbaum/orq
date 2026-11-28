@@ -70,8 +70,8 @@ void print_row(const std::string& label, double seconds, int reps, size_t n, int
     const double ns_op = seconds * 1e9 / reps;
     const double ns_elem = seconds * 1e9 / (static_cast<double>(reps) * n * replicas);
     single_cout("  " << std::left << std::setw(28) << label << std::right << std::setw(10)
-                     << std::fixed << std::setprecision(3) << (seconds * 1e3) << " ms  " << std::setw(10)
-                     << std::setprecision(2) << ns_op << " ns/op  " << std::setw(8)
+                     << std::fixed << std::setprecision(3) << (seconds * 1e3) << " ms  "
+                     << std::setw(10) << std::setprecision(2) << ns_op << " ns/op  " << std::setw(8)
                      << std::setprecision(3) << ns_elem << " ns/elem");
 }
 
@@ -155,9 +155,9 @@ int main(int argc, char** argv) {
 
     constexpr int R = EVector<T>::replicationNumber;
 
-    single_cout("micro_vector_hotpath  n_max=" << test_size << "  bitwidth="
-                                               << std::numeric_limits<std::make_unsigned_t<T>>::digits
-                                               << "  replicas=" << R);
+    single_cout("micro_vector_hotpath  n_max="
+                << test_size << "  bitwidth="
+                << std::numeric_limits<std::make_unsigned_t<T>>::digits << "  replicas=" << R);
     single_cout(
         "macOS: wall time only. Linux: `perf stat -e cycles,instructions,cache-misses` "
         "and `-Rpass=loop-vectorize` show whether the span loop vectorizes.");

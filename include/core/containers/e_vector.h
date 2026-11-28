@@ -81,67 +81,64 @@
         return res;                                                \
     }
 
-#define define_binary_evector_element_op(_op_)                    \
-    template <typename OtherType>                                 \
-    inline EVector operator _op_(const OtherType& other) const& { \
-        std::vector<Vector<Share>> res;                           \
-        res.reserve(ReplicationNumber);                           \
-        for (int i = 0; i < ReplicationNumber; ++i) {             \
-            res.push_back(contents[i] _op_ other);                \
-        }                                                         \
-        return EVector(std::move(res), this->precision);          \
-    }                                                             \
-    template <typename OtherType>                                 \
-    inline EVector operator _op_(const OtherType& other) && {     \
-        if (owns_storage()) {                                     \
-            for (int i = 0; i < ReplicationNumber; ++i) {         \
-                contents[i].scalar_in_place(other, [](Share a, OtherType b) { \
-                    return a _op_ b;                              \
-                });                                               \
-            }                                                     \
-            return std::move(*this);                              \
-        }                                                         \
-        return static_cast<const EVector&>(*this) _op_ other;     \
+#define define_binary_evector_element_op(_op_)                                                     \
+    template <typename OtherType>                                                                  \
+    inline EVector operator _op_(const OtherType& other) const& {                                  \
+        std::vector<Vector<Share>> res;                                                            \
+        res.reserve(ReplicationNumber);                                                            \
+        for (int i = 0; i < ReplicationNumber; ++i) {                                              \
+            res.push_back(contents[i] _op_ other);                                                 \
+        }                                                                                          \
+        return EVector(std::move(res), this->precision);                                           \
+    }                                                                                              \
+    template <typename OtherType>                                                                  \
+    inline EVector operator _op_(const OtherType& other) && {                                      \
+        if (owns_storage()) {                                                                      \
+            for (int i = 0; i < ReplicationNumber; ++i) {                                          \
+                contents[i].scalar_in_place(other, [](Share a, OtherType b) { return a _op_ b; }); \
+            }                                                                                      \
+            return std::move(*this);                                                               \
+        }                                                                                          \
+        return static_cast<const EVector&>(*this) _op_ other;                                      \
     }
 
-#define define_binary_evector_evector_op(_op_)                                 \
-    inline EVector operator _op_(const EVector& other) const& {                \
-        std::vector<Vector<Share>> res;                                        \
-        res.reserve(ReplicationNumber);                                        \
-        for (int i = 0; i < ReplicationNumber; ++i) {                          \
-            res.push_back(contents[i] _op_ other.contents[i]);                 \
-        }                                                                      \
-        return EVector(std::move(res), this->precision);                       \
-    }                                                                          \
-    inline EVector operator _op_(const EVector& other) && {                    \
-        if (owns_storage() && size() == other.size()) {                        \
-            for (int i = 0; i < ReplicationNumber; ++i) {                      \
-                contents[i].binary_in_place(other.contents[i], [](Share a, Share b) { \
-                    return a _op_ b;                                           \
-                });                                                            \
-            }                                                                  \
-            return std::move(*this);                                           \
-        }                                                                      \
-        return static_cast<const EVector&>(*this) _op_ other;                  \
+#define define_binary_evector_evector_op(_op_)                                          \
+    inline EVector operator _op_(const EVector& other) const& {                         \
+        std::vector<Vector<Share>> res;                                                 \
+        res.reserve(ReplicationNumber);                                                 \
+        for (int i = 0; i < ReplicationNumber; ++i) {                                   \
+            res.push_back(contents[i] _op_ other.contents[i]);                          \
+        }                                                                               \
+        return EVector(std::move(res), this->precision);                                \
+    }                                                                                   \
+    inline EVector operator _op_(const EVector& other) && {                             \
+        if (owns_storage() && size() == other.size()) {                                 \
+            for (int i = 0; i < ReplicationNumber; ++i) {                               \
+                contents[i].binary_in_place(other.contents[i],                          \
+                                            [](Share a, Share b) { return a _op_ b; }); \
+            }                                                                           \
+            return std::move(*this);                                                    \
+        }                                                                               \
+        return static_cast<const EVector&>(*this) _op_ other;                           \
     }
 
-#define define_unary_evector_op(_op_)                     \
-    inline EVector operator _op_() const& {               \
-        std::vector<Vector<Share>> res;                   \
-        res.reserve(ReplicationNumber);                   \
-        for (int i = 0; i < ReplicationNumber; ++i) {     \
-            res.push_back(_op_ contents[i]);              \
-        }                                                 \
-        return EVector(std::move(res), this->precision);  \
-    }                                                     \
-    inline EVector operator _op_() && {                   \
-        if (owns_storage()) {                             \
-            for (int i = 0; i < ReplicationNumber; ++i) { \
+#define define_unary_evector_op(_op_)                                       \
+    inline EVector operator _op_() const& {                                 \
+        std::vector<Vector<Share>> res;                                     \
+        res.reserve(ReplicationNumber);                                     \
+        for (int i = 0; i < ReplicationNumber; ++i) {                       \
+            res.push_back(_op_ contents[i]);                                \
+        }                                                                   \
+        return EVector(std::move(res), this->precision);                    \
+    }                                                                       \
+    inline EVector operator _op_() && {                                     \
+        if (owns_storage()) {                                               \
+            for (int i = 0; i < ReplicationNumber; ++i) {                   \
                 contents[i].unary_in_place([](Share a) { return _op_ a; }); \
-            }                                             \
-            return std::move(*this);                      \
-        }                                                 \
-        return _op_ static_cast<const EVector&>(*this);   \
+            }                                                               \
+            return std::move(*this);                                        \
+        }                                                                   \
+        return _op_ static_cast<const EVector&>(*this);                     \
     }
 
 #define define_binary_evector_assignment_op(_op_)          \
