@@ -196,6 +196,15 @@ class Vector {
 
     inline void prefix_sum(const T& (*op)(const T&, const T&)) {}
 
+    template <typename F>
+    void binary_in_place(const Vector&, F) {}
+
+    template <typename S, typename F>
+    void scalar_in_place(S, F) {}
+
+    template <typename F>
+    void unary_in_place(F) {}
+
     Vector chunkedSum(const VectorSizeType aggSize = 0) const { return *this; }
 
     Vector simple_subset(const VectorSizeType& start, const VectorSizeType& step,
