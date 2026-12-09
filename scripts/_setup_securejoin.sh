@@ -6,6 +6,9 @@ set -e
 ## Set up SecureJoin
 echo "==== Building SecureJoin..."
 
+# Resolve before the clone step, which cds into secure-join.
+script_dir=$(cd "$(dirname "$0")" && pwd)
+
 SECUREJOIN_REPO="https://github.com/CASP-Systems-BU/secure-join.git"
 # Latest commit from the update branch (official libOTe pin + API fixes).
 # This file needs to change with every new commit to trigger a new build on GitHub CI
@@ -21,7 +24,7 @@ cd secure-join
 git fetch origin
 git checkout "$SECUREJOIN_COMMIT"
 
-source "$(cd "$(dirname "$0")" && pwd)/_host_simd.sh"
+source "$script_dir/_host_simd.sh"
 
 if host_supports_avx2; then
     SSE_OPTION="-DENABLE_SSE=ON"
