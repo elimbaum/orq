@@ -116,20 +116,18 @@ class Verifier_4PC : public VerifierBase {
      * consumed only if me == dealers[k]; otherwise it is ignored (never sent).
      *
      * Round structure (2 network rounds):
-     *   R1: every dealer sends share[Pg] to {Pj, Ph}  (multi-exchange)
-     *   R2: Pj <-> Ph gossip share[Pg] and compare     (multi-exchange)
-     *
-     * PRG advance order matches the old per-call loop (lockstep over slots).
+     *   R1: every dealer sends share[Pg] to {Pj, Ph}
+     *   R2: Pj <-> Ph gossip share[Pg] and compare
      */
     EVector consistent_input_batch(const std::vector<PartyID>& dealers, const Vector& values) {
         const size_t n = dealers.size();
         assert(values.size() == n);
 
-        // Per-slot absolute shares; share[Pi] stays 0 by public convention.
-        // IMPORTANT: Vector's copy ctor is shallow — do not use vector(n, Vector(4)).
+        // Per-slot absolute shares
         std::vector<Vector> shares;
         shares.reserve(n);
         for (size_t k = 0; k < n; k++) {
+            // Create 4 Vectors
             shares.emplace_back(4);
         }
 
@@ -175,14 +173,8 @@ class Verifier_4PC : public VerifierBase {
             if (p == me) {
                 continue;
             }
-            // Always include all 3 peers so the round shape is identical for
-            // every party (empty payload if this edge is unused). Empty ≠ trusted
-            // zero share: we never read recv data on unused edges.
-            peer_order.push_back(p);
-            to_ids.push_back(abs2rel(p));
-            from_ids.push_back(abs2rel(p));
 
-            // Recv element count must match peer's send count — publicly computable:
+            // Recv element count must match peer's send count
             size_t expect = 0;
             for (size_t k = 0; k < n; k++) {
                 PartyID Pi = dealers[k];
@@ -196,11 +188,18 @@ class Verifier_4PC : public VerifierBase {
                 }
             }
 
-            // MPI exchangeShares requires equal send/recv sizes on each edge.
-            // Pad both directions to max(...); only the real prefix is used.
+            // exchangeShares requires equal send/recv sizes on each edge.
+            // Pad both directions to max(...); only the actual prefix is used.
             const size_t nbytes = math::gf2e_num_bytes();
             const size_t send_elms = dist_send[p].size();
             const size_t edge_elms = std::max(send_elms, expect);
+            if (edge_elms == 0) {
+                continue;
+            }
+
+            peer_order.push_back(p);
+            to_ids.push_back(abs2rel(p));
+            from_ids.push_back(abs2rel(p));
 
             orq::Vector<uint8_t> send_buf(edge_elms * nbytes);
             if (send_elms > 0) {
@@ -266,6 +265,10 @@ class Verifier_4PC : public VerifierBase {
             if (p == me) {
                 continue;
             }
+            if (gossip_send[p].empty()) {
+                continue;
+            }
+
             peer_order.push_back(p);
             to_ids.push_back(abs2rel(p));
             from_ids.push_back(abs2rel(p));
@@ -310,8 +313,8 @@ class Verifier_4PC : public VerifierBase {
     }
 
     /**
-     * @brief Run the actual finalize operation / malicious check. Gated by atomics to prevent
-     * multiple threads from executing.
+     * @brief Run the actual finalize operation / malicious check.
+     * Atomics prevent multiple threads from executing.
      *
      */
     void run_finalize_once() {
@@ -351,9 +354,8 @@ class Verifier_4PC : public VerifierBase {
 
         // consistent secret sharing + only share my hashes
 
-        size_t hash_size = 12;
-
         // Create a length-12 Vector of hashes in canonical order (4 parties * 3 roles)
+        size_t hash_size = 4 * 3;
         EVector hashes(hash_size);
 
         // Public canonical PA order (same as before).
@@ -402,10 +404,10 @@ class Verifier_4PC : public VerifierBase {
             // else: values left default; ignored because me != dealers[i]
         }
 
-        // 2 rounds total (was ~48 sequential send/recv pairs)
+        // 2 rounds total!
         EVector shared = consistent_input_batch(dealers, values);
 
-        // hashes[k] = share(d^H) + share(d^R) for PA k (char-2 field: equal digests => 0)
+        // hashes[k] = share(d^H) + share(d^R) for PA k (equal digests => xor 0)
         for (size_t k = 0; k < hash_size; k++) {
             hashes.slice(k, k + 1) =
                 shared.slice(2 * k + 1, 2 * k + 2) + shared.slice(2 * k, 2 * k + 1);
