@@ -1,7 +1,11 @@
 # We don't need to _install_ libOTe, but we do need cryptotools. Get it from libOTe so we don't
 # have multiple separate installs.
-source $(dirname $0)/_clone_libote.sh
-source $(dirname $0)/_host_simd.sh
+# Resolve before _clone_libote.sh, which cds into libOTe. A relative
+# dirname "$0" would then point at libOTe/../scripts.
+script_dir=$(cd "$(dirname "$0")" && pwd)
+
+source "$script_dir/_clone_libote.sh"
+source "$script_dir/_host_simd.sh"
 
 cd cryptoTools
 

@@ -6,8 +6,12 @@ set -e
 ## Set up libOTe
 echo "==== Building libOTe..."
 
-source $(dirname $0)/_clone_libote.sh
-source $(dirname $0)/_host_simd.sh
+# Resolve before _clone_libote.sh, which cds into libOTe. A relative
+# dirname "$0" would then point at libOTe/../scripts.
+script_dir=$(cd "$(dirname "$0")" && pwd)
+
+source "$script_dir/_clone_libote.sh"
+source "$script_dir/_host_simd.sh"
 
 if host_supports_avx2; then
     SSE_OPTION="-DENABLE_SSE=ON"
