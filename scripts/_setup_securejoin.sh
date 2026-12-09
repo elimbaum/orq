@@ -21,7 +21,9 @@ cd secure-join
 git fetch origin
 git checkout "$SECUREJOIN_COMMIT"
 
-if [[ $(uname -m) == x86_64 ]]; then
+if [[ -n "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
+    SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF -DSECUREJOIN_ENABLE_SSE=OFF"
+elif [[ $(uname -m) == x86_64 ]]; then
     SSE_OPTION="-DENABLE_SSE=ON"
 else
     SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF -DSECUREJOIN_ENABLE_SSE=OFF"
@@ -38,8 +40,14 @@ if ! echo '#include <format>' | ${CXX:-g++} -std=c++20 -x c++ -E - >/dev/null 2>
     fi
 fi
 
+# build.py forwards this through os.system, so a value with spaces must
+# already contain shell quotes.
+CMAKE_CXX_FLAGS_ARG="-DCMAKE_CXX_FLAGS=-DBOOST_ASIO_DISABLE_SERIAL_PORT"
+if [[ -n "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
+    CMAKE_CXX_FLAGS_ARG='-DCMAKE_CXX_FLAGS="-march=x86-64 -DBOOST_ASIO_DISABLE_SERIAL_PORT"'
+fi
 python3 build.py -DSODIUM_MONTGOMERY=false -DENABLE_LOGVOLE=OFF -DENABLE_ALL_OT=ON --install=../secure-join-install \
-    -DCMAKE_CXX_FLAGS=-DBOOST_ASIO_DISABLE_SERIAL_PORT \
+    "$CMAKE_CXX_FLAGS_ARG" \
     $SSE_OPTION
 
 echo "==== SecureJoin installed"

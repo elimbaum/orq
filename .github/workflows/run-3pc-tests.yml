@@ -169,7 +169,9 @@ jobs:
 
       - name: Run Basic Tests (1PC)
         working-directory: ${{github.workspace}}/build
-        run: ./test_primitives
+        run: |
+          grep -m1 -E 'model name|^flags' /proc/cpuinfo
+          ./test_primitives
 
       - name: Configure (4PC)
         run: cmake -B ${{github.workspace}}/build -DPROTOCOL=4

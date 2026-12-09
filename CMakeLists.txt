@@ -25,12 +25,12 @@ endif (PERF)
 
 if (NOT NO_X86_SSE)
     if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-        # On Github hosted runners, hypervisor sometimes advertises AVX-512 via
-        # CPUID without enabling it, causing an illegal instruction crash.
-        # x86-64-v3 is a common ancestor set these runners share. NTL is pinned
-        # the same way in scripts/_setup_ntl.sh.
+        # Azure hosted runners advertise AVX2 and AVX-512 via CPUID, then
+        # SIGILL on those instructions. x86-64-v3 still crashes there.
+        # Baseline x86-64 matches the system compiler, which does run.
+        # NTL and cryptoTools are pinned the same way in scripts/.
         if (DEFINED ENV{GITHUB_ACTIONS})
-            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mbmi -march=x86-64-v3")
+            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=x86-64")
         else()
             set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mbmi -march=native")
         endif()
