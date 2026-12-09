@@ -29,11 +29,6 @@ int main(int argc, char** argv) {
     stopwatch::profile_done();
 
     runTime->mark_statistics();
-    orq::operators::bitonic_sort(b);
-    stopwatch::timepoint("Bitonic");
-    runTime->print_statistics();
-
-    runTime->mark_statistics();
     orq::operators::pairwise_sort(b);
     stopwatch::timepoint("Pairwise");
     runTime->print_statistics();

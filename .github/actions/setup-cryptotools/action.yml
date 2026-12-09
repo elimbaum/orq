@@ -8,7 +8,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: build/libOTe-install
-        key: cryptotools-${{ hashFiles('scripts/_clone_libote.sh', 'scripts/_setup_cryptotools.sh') }}
+        key: cryptotools-${{ hashFiles('scripts/_clone_libote.sh', 'scripts/_setup_cryptotools.sh', 'scripts/_host_simd.sh') }}
 
     - name: Build cryptotools
       if: ${{ steps.cache-cryptotools.outputs.cache-hit != 'true' }}

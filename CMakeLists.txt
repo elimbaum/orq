@@ -25,7 +25,18 @@ endif (PERF)
 
 if (NOT NO_X86_SSE)
     if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mbmi -march=native")
+        # Some hosted runners advertise AVX2 and AVX-512 via CPUID, then
+        # SIGILL on those instructions. x86-64-v3 still crashes there.
+        # Baseline x86-64 matches the system compiler, which does run.
+        # NTL and cryptoTools are pinned the same way in scripts/.
+        if (DEFINED ENV{GITHUB_ACTIONS})
+            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=x86-64")
+        else()
+            # -march=native enables BMI, and defines __BMI__, only when this
+            # CPU has it. An extra -mbmi emits ANDN/BEXTR on AVX-only hosts
+            # such as Ivy Bridge, which then SIGILL.
+            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native")
+        endif()
     endif()
 endif (NOT NO_X86_SSE)
 

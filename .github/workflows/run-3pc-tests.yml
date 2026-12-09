@@ -65,8 +65,8 @@ jobs:
     runs-on: ubuntu-24.04
 
     # This should be more than enough time to run tests, but also need enough
-    # time to install libOTe + save cache, where necessary
-    timeout-minutes: 35
+    # time to install libOTe + securejoin + save cache, where necessary
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v7
@@ -93,7 +93,7 @@ jobs:
         with:
           path: |
             build/libOTe-install
-          key: secrecy-libote-${{ hashFiles('scripts/_setup_libote.sh', 'scripts/_clone_libote.sh') }}
+          key: secrecy-libote-${{ hashFiles('scripts/_setup_libote.sh', 'scripts/_clone_libote.sh', 'scripts/_host_simd.sh') }}
 
       # cache miss, so install from scratch
       - if: ${{ steps.cache-deps.outputs.cache-hit != 'true' }}
@@ -108,7 +108,7 @@ jobs:
         with:
           path: |
             build/secure-join-install
-          key: secrecy-securejoin-${{ hashFiles('scripts/_setup_libote.sh', 'scripts/_clone_libote.sh', 'scripts/_setup_securejoin.sh') }}
+          key: secrecy-securejoin-${{ hashFiles('scripts/_setup_libote.sh', 'scripts/_clone_libote.sh', 'scripts/_setup_securejoin.sh', 'scripts/_host_simd.sh') }}
 
       # cache miss, so install from scratch
       - if: ${{ steps.cache-securejoin.outputs.cache-hit != 'true' }}
@@ -169,7 +169,9 @@ jobs:
 
       - name: Run Basic Tests (1PC)
         working-directory: ${{github.workspace}}/build
-        run: ./test_primitives
+        run: |
+          grep -m1 -E 'model name|^flags' /proc/cpuinfo
+          ./test_primitives
 
       - name: Configure (4PC)
         run: cmake -B ${{github.workspace}}/build -DPROTOCOL=4

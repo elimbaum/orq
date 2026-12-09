@@ -41,7 +41,8 @@ class OPRF {
 
     secJoin::CorGenerator ole;
 
-    static constexpr size_t key_size = 512;
+    // Binary-key OT width. The ternary offset is not multiplied by OLE.
+    static constexpr size_t key_size = secJoin::AltModPrf::KeySize;
 
    public:
     using key_t = secJoin::AltModPrf::KeyType;
@@ -98,13 +99,7 @@ class OPRF {
      * Generate a random PRF key.
      * @return A randomly generated PRF key.
      */
-    key_t keyGen() {
-        key_t key;
-        for (auto& block : key) {
-            block = prng.get<oc::block>();  // generate a random block
-        }
-        return key;
-    }
+    key_t keyGen() { return key_t::sample(prng); }
 
     /**
      * Destructor that safely closes all sockets and clears state.
@@ -138,7 +133,8 @@ class OPRF {
         // set the key and key OTs
         std::vector<oc::block> rk(key_size);
         for (oc::u64 i = 0; i < key_size; i++) {
-            rk[i] = oc::block(i, *oc::BitIterator((oc::u8*)&key, i));
+            auto bit = *oc::BitIterator(reinterpret_cast<oc::u8*>(key.binary.data()), i);
+            rk[i] = oc::block(i, bit);
         }
         // sender->setKeyOts(key, rk);
 
