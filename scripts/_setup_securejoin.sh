@@ -21,10 +21,9 @@ cd secure-join
 git fetch origin
 git checkout "$SECUREJOIN_COMMIT"
 
-# SSE stays on for a local x86_64 build. CI and other architectures leave it
-# off: some runners SIGILL on the AVX those flags enable, and this install
-# is cached across machines.
-if [[ -z "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
+source "$(cd "$(dirname "$0")" && pwd)/_host_simd.sh"
+
+if host_supports_avx2; then
     SSE_OPTION="-DENABLE_SSE=ON"
 else
     SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF -DSECUREJOIN_ENABLE_SSE=OFF"

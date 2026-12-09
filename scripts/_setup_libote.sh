@@ -7,11 +7,9 @@ set -e
 echo "==== Building libOTe..."
 
 source $(dirname $0)/_clone_libote.sh
+source $(dirname $0)/_host_simd.sh
 
-# SSE stays on for a local x86_64 build. CI and other architectures leave it
-# off: some runners SIGILL on the AVX those flags enable, and this install
-# is cached across machines.
-if [[ -z "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
+if host_supports_avx2; then
     SSE_OPTION="-DENABLE_SSE=ON"
 else
     SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF"
