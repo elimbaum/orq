@@ -9,10 +9,9 @@ echo "==== Building SecureJoin..."
 # Resolve before the clone step, which cds into secure-join.
 script_dir=$(cd "$(dirname "$0")" && pwd)
 
-SECUREJOIN_REPO="https://github.com/CASP-Systems-BU/secure-join.git"
-# Latest commit from the update branch (official libOTe pin + API fixes).
-# This file needs to change with every new commit to trigger a new build on GitHub CI
-SECUREJOIN_COMMIT="86ca35dc81e086e5bbee15cb4eebab770afb5971"
+SECUREJOIN_REPO="https://github.com/ladnir/secure-join.git"
+# change this hash to rebuild the GitHub Actions cache.
+SECUREJOIN_COMMIT="06b60f80aebfde98124fd45ff65ece54b5c1afe4"
 
 mkdir -p secure-join-install
 
@@ -21,6 +20,9 @@ if [ ! -d secure-join ]; then
 fi
 cd secure-join
 
+if ! git remote get-url origin | grep -q 'ladnir/secure-join'; then
+    git remote set-url origin "$SECUREJOIN_REPO"
+fi
 git fetch origin
 git checkout "$SECUREJOIN_COMMIT"
 
@@ -29,7 +31,7 @@ source "$script_dir/_host_simd.sh"
 if host_supports_avx2; then
     SSE_OPTION="-DENABLE_SSE=ON"
 else
-    SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF -DSECUREJOIN_ENABLE_SSE=OFF"
+    SSE_OPTION="$SIMD_OFF_FLAGS -DSECUREJOIN_ENABLE_SSE=OFF"
 fi
 
 # Secure-join builds the pinned libOTe in-tree, so it needs the same compiler and flags.

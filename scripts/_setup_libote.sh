@@ -12,7 +12,7 @@ source $(dirname $0)/_host_simd.sh
 if host_supports_avx2; then
     SSE_OPTION="-DENABLE_SSE=ON"
 else
-    SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF"
+    SSE_OPTION="$SIMD_OFF_FLAGS"
 fi
 
 # <format> is in libstdc++ from GCC 13. Use g++-13 when the default compiler is older.

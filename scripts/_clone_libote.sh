@@ -2,7 +2,8 @@
 
 LIBOTE_REPO="https://github.com/osu-crypto/libOTe.git"
 # This file needs to change with every new commit to trigger a new build on GitHub CI
-LIBOTE_COMMIT="c1796737a91e5142b22ad7564f22bed1d9f2d957"
+# ORQ and SecureJoin have to link one libOTe. Change this hash to rebuild the cache.
+LIBOTE_COMMIT="047d68e50ca28e32e121631ce6846dcb9b5bda69"
 
 mkdir -p libOTe-install
 

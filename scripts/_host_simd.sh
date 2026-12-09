@@ -23,3 +23,5 @@ host_supports_avx2() {
             ;;
     esac
 }
+
+SIMD_OFF_FLAGS="-DENABLE_SSE=OFF -DENABLE_AVX=OFF -DENABLE_AVX2=OFF -DENABLE_AVX512=OFF -DENABLE_BMI2=OFF"

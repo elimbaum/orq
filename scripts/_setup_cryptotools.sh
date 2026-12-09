@@ -10,7 +10,7 @@ cd cryptoTools
 # CI also pins the architecture; that install is cached across machines.
 SIMD_OPTS=
 if ! host_supports_avx2; then
-    SIMD_OPTS="-DENABLE_SSE=OFF -DENABLE_AVX=OFF"
+    SIMD_OPTS="$SIMD_OFF_FLAGS"
     if [[ -n "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
         SIMD_OPTS="$SIMD_OPTS -DCMAKE_CXX_FLAGS=-march=x86-64"
     fi
