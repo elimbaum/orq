@@ -65,8 +65,8 @@ jobs:
     runs-on: ubuntu-24.04
 
     # This should be more than enough time to run tests, but also need enough
-    # time to install libOTe + save cache, where necessary
-    timeout-minutes: 35
+    # time to install libOTe + securejoin + save cache, where necessary
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v7

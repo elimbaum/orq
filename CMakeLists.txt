@@ -32,7 +32,10 @@ if (NOT NO_X86_SSE)
         if (DEFINED ENV{GITHUB_ACTIONS})
             set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=x86-64")
         else()
-            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mbmi -march=native")
+            # -march=native enables BMI, and defines __BMI__, only when this
+            # CPU has it. An extra -mbmi emits ANDN/BEXTR on AVX-only hosts
+            # such as Ivy Bridge, which then SIGILL.
+            set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native")
         endif()
     endif()
 endif (NOT NO_X86_SSE)
