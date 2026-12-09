@@ -8,13 +8,13 @@ echo "==== Building libOTe..."
 
 source $(dirname $0)/_clone_libote.sh
 
-# Same Azure SIGILL as scripts/_setup_ntl.sh. This install is cached.
-if [[ -n "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
-    SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF"
-elif [[ $(uname -m) == x86_64 ]]; then
+# SSE stays on for a local x86_64 build. CI and other architectures leave it
+# off: some runners SIGILL on the AVX those flags enable, and this install
+# is cached across machines.
+if [[ -z "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
     SSE_OPTION="-DENABLE_SSE=ON"
 else
-    SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF "
+    SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF"
 fi
 
 # <format> is in libstdc++ from GCC 13. Use g++-13 when the default compiler is older.

@@ -25,7 +25,7 @@ endif (PERF)
 
 if (NOT NO_X86_SSE)
     if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-        # Azure hosted runners advertise AVX2 and AVX-512 via CPUID, then
+        # Some hosted runners advertise AVX2 and AVX-512 via CPUID, then
         # SIGILL on those instructions. x86-64-v3 still crashes there.
         # Baseline x86-64 matches the system compiler, which does run.
         # NTL and cryptoTools are pinned the same way in scripts/.

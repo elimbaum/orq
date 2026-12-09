@@ -6,7 +6,7 @@ rm *.tar.gz
 mv ntl-11.6.0 ntl
 cd ntl/src
 
-# Azure runners SIGILL on AVX even when CPUID lists it. This library is
+# Some runners SIGILL on AVX even when CPUID lists it. This library is
 # cached across machines, so the CI build stays on baseline x86-64.
 case "$(uname -m)" in
     x86_64|amd64|AMD64)

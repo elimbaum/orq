@@ -21,9 +21,10 @@ cd secure-join
 git fetch origin
 git checkout "$SECUREJOIN_COMMIT"
 
-if [[ -n "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
-    SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF -DSECUREJOIN_ENABLE_SSE=OFF"
-elif [[ $(uname -m) == x86_64 ]]; then
+# SSE stays on for a local x86_64 build. CI and other architectures leave it
+# off: some runners SIGILL on the AVX those flags enable, and this install
+# is cached across machines.
+if [[ -z "${GITHUB_ACTIONS:-}" && "$(uname -m)" == "x86_64" ]]; then
     SSE_OPTION="-DENABLE_SSE=ON"
 else
     SSE_OPTION="-DENABLE_SSE=OFF -DENABLE_AVX=OFF -DSECUREJOIN_ENABLE_SSE=OFF"
